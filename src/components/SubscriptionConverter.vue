@@ -1,31 +1,51 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { generateSubscriptionLink } from '@/utils'
 
 const subscriptionUrl = ref('')
+const appendMetaParams = shallowRef(true)
 const convertedUrl = ref('')
 const isLoading = ref(false)
 const showResult = ref(false)
 const showCopyToast = ref(false)
+const isValidSubscriptionUrl = computed(() => {
+  const value = subscriptionUrl.value.trim()
+  if (!/^https?:\/\//i.test(value)) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+})
 const registerUrl = computed(
   () => `${import.meta.env.VITE_REGISTER_DOMAIN}/#/register?code=07YceqZM`,
 )
 
-// 监听订阅链接变化，当清空时重置结果
-watch(subscriptionUrl, (newValue: string) => {
-  if (!newValue) {
-    showResult.value = false
-    convertedUrl.value = ''
-  }
+watch(subscriptionUrl, () => {
+  showResult.value = false
+  convertedUrl.value = ''
+})
+
+watch(appendMetaParams, () => {
+  if (showResult.value) convertSubscription()
 })
 
 function convertSubscription() {
-  if (!subscriptionUrl.value) return
+  if (!isValidSubscriptionUrl.value) return
 
   isLoading.value = true
   showResult.value = false
 
-  convertedUrl.value = generateSubscriptionLink(subscriptionUrl.value)
+  let url = subscriptionUrl.value.trim()
+  if (appendMetaParams.value) {
+    const hashIndex = url.indexOf('#')
+    const fragment = hashIndex === -1 ? '' : url.slice(hashIndex)
+    const base = hashIndex === -1 ? url : url.slice(0, hashIndex)
+    const separator = base.includes('?') ? (/[?&]$/.test(base) ? '' : '&') : '?'
+    url = `${base}${separator}flag=meta&types=all${fragment}`
+  }
+  convertedUrl.value = generateSubscriptionLink(url)
 
   isLoading.value = false
   showResult.value = true
@@ -109,14 +129,37 @@ function copyToClipboard() {
             type="text"
             placeholder="请输入您的订阅URL"
             class="input input-bordered input-primary w-full focus:outline-none"
+            :aria-invalid="!!subscriptionUrl.trim() && !isValidSubscriptionUrl"
+            :aria-describedby="
+              subscriptionUrl.trim() && !isValidSubscriptionUrl
+                ? 'subscription-url-error'
+                : undefined
+            "
             @keyup.enter="convertSubscription"
           />
+          <p
+            v-if="subscriptionUrl.trim() && !isValidSubscriptionUrl"
+            id="subscription-url-error"
+            class="mt-2 text-sm text-error"
+          >
+            请输入有效的 HTTP 或 HTTPS 订阅链接
+          </p>
         </div>
+
+        <label class="label mt-3 flex cursor-pointer items-center justify-start gap-2">
+          <input
+            v-model="appendMetaParams"
+            type="checkbox"
+            class="toggle toggle-primary toggle-sm"
+          />
+          <span class="label-text">订阅链接追加 flag=meta&types=all</span>
+        </label>
 
         <button
           @click="convertSubscription"
-          class="btn btn-primary mt-6 w-full gap-2"
-          :class="{ 'btn-disabled': !subscriptionUrl || isLoading, loading: isLoading }"
+          class="btn btn-primary mt-1 w-full gap-2"
+          :disabled="!isValidSubscriptionUrl || isLoading"
+          :class="{ loading: isLoading }"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
