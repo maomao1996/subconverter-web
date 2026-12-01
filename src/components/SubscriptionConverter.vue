@@ -87,12 +87,6 @@ function copyToClipboard() {
               alt="Github"
             />
           </a>
-          <a href="https://notes.fe-mm.com" target="_blank">
-            <img
-              src="https://img.shields.io/badge/茂茂物语-4ABF8A?logo=Bloglovin&logoColor=fff"
-              alt="茂茂物语"
-            />
-          </a>
         </div>
 
         <div class="divider"></div>
