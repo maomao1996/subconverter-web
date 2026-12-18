@@ -8,16 +8,25 @@ const convertedUrl = ref('')
 const isLoading = ref(false)
 const showResult = ref(false)
 const showCopyToast = ref(false)
-const isValidSubscriptionUrl = computed(() => {
-  const value = subscriptionUrl.value.trim()
-  if (!/^https?:\/\//i.test(value)) return false
-  try {
-    const url = new URL(value)
-    return url.protocol === 'http:' || url.protocol === 'https:'
-  } catch {
-    return false
-  }
-})
+const subscriptionUrls = computed(() =>
+  subscriptionUrl.value
+    .split(/\r?\n/)
+    .map((url) => url.trim())
+    .filter(Boolean),
+)
+const isValidSubscriptionUrl = computed(
+  () =>
+    subscriptionUrls.value.length > 0 &&
+    subscriptionUrls.value.every((value) => {
+      if (!/^https?:\/\//i.test(value)) return false
+      try {
+        const url = new URL(value)
+        return url.protocol === 'http:' || url.protocol === 'https:'
+      } catch {
+        return false
+      }
+    }),
+)
 const registerUrl = computed(
   () => `${import.meta.env.VITE_REGISTER_DOMAIN}/#/register?code=07YceqZM`,
 )
@@ -37,15 +46,16 @@ function convertSubscription() {
   isLoading.value = true
   showResult.value = false
 
-  let url = subscriptionUrl.value.trim()
-  if (appendMetaParams.value) {
+  const urls = subscriptionUrls.value.map((url) => {
+    if (!appendMetaParams.value) return url
+
     const hashIndex = url.indexOf('#')
     const fragment = hashIndex === -1 ? '' : url.slice(hashIndex)
     const base = hashIndex === -1 ? url : url.slice(0, hashIndex)
     const separator = base.includes('?') ? (/[?&]$/.test(base) ? '' : '&') : '?'
-    url = `${base}${separator}flag=meta&types=all${fragment}`
-  }
-  convertedUrl.value = generateSubscriptionLink(url)
+    return `${base}${separator}flag=meta&types=all${fragment}`
+  })
+  convertedUrl.value = generateSubscriptionLink(urls.join('|'))
 
   isLoading.value = false
   showResult.value = true
@@ -118,25 +128,24 @@ function copyToClipboard() {
           <label class="label mb-2">
             <span class="label-text font-medium">输入订阅链接</span>
           </label>
-          <input
+          <textarea
             v-model="subscriptionUrl"
-            type="text"
-            placeholder="请输入您的订阅URL"
-            class="input input-bordered input-primary w-full focus:outline-none"
+            rows="4"
+            placeholder="每行输入一个订阅链接"
+            class="textarea textarea-bordered textarea-primary w-full resize-y focus:outline-none"
             :aria-invalid="!!subscriptionUrl.trim() && !isValidSubscriptionUrl"
             :aria-describedby="
               subscriptionUrl.trim() && !isValidSubscriptionUrl
                 ? 'subscription-url-error'
                 : undefined
             "
-            @keyup.enter="convertSubscription"
-          />
+          ></textarea>
           <p
             v-if="subscriptionUrl.trim() && !isValidSubscriptionUrl"
             id="subscription-url-error"
             class="mt-2 text-sm text-error"
           >
-            请输入有效的 HTTP 或 HTTPS 订阅链接
+            请输入有效的 HTTP 或 HTTPS 订阅链接，每行一个
           </p>
         </div>
 
